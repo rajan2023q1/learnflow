@@ -1,0 +1,25 @@
+# Build the frontend image with the backend URL baked in at build time, push
+# to Artifact Registry, then deploy to Cloud Run.
+#
+#   gcloud builds submit ./frontend \
+#     --config ./frontend/cloudbuild.yaml \
+#     --substitutions _API_BASE_URL=https://learnflow-backend-XXXX.us-central1.run.app,_IMAGE=us-central1-docker.pkg.dev/PROJECT/cloud-run-source-deploy/learnflow-frontend:latest
+#
+# _API_BASE_URL  the deployed backend https URL (compiled into the SPA)
+# _IMAGE         full Artifact Registry image path:tag
+substitutions:
+  _API_BASE_URL: "http://localhost:8000"
+  _IMAGE: ""
+
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - --build-arg
+      - VITE_API_BASE_URL=${_API_BASE_URL}
+      - -t
+      - ${_IMAGE}
+      - .
+
+images:
+  - ${_IMAGE}

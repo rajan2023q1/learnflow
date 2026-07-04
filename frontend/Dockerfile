@@ -10,6 +10,12 @@ COPY package.json package-lock.json ./
 RUN npm ci
 
 COPY . .
+
+# Vite inlines VITE_* vars at build time, so the backend URL must be supplied
+# here as a build arg (not a runtime env var). Defaults to localhost for local
+# builds; Cloud Build passes the deployed backend URL.
+ARG VITE_API_BASE_URL=http://localhost:8000
+ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
 RUN npm run build
 
 # --- Serve stage: nginx serving the built dist on 8080 with SPA fallback ---
