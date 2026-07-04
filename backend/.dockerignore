@@ -1,0 +1,27 @@
+# Python caches & virtualenv
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# Tests & coverage
+tests/
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
+# Local data & secrets — provided via env / Secret Manager on Cloud Run
+*.db
+*.sqlite3
+.env
+keys/
+
+# Docs & tooling
+README.md
+.gitignore
+.snyk
+Dockerfile
+.dockerignore
