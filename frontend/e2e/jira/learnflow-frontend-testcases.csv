@@ -1,0 +1,504 @@
+"Issue Type","Summary","Description","Component","Priority","Labels","Labels","Labels","Labels","Labels"
+"Test","Reset-password link (/reset-password?token=…) — renders the set-new-password form from the link","Automated UI test (Playwright).
+Area: Reset-password link (/reset-password?token=…)
+Automation: e2e/auth/email-links.spec.ts:12
+
+Steps:
+1. Given the auth API returns its default success responses
+2. Open `/reset-password?token=abc123`
+3. Then the ""Set a new password"" screen is shown","Frontend","Medium","playwright","e2e","frontend","uc1-auth","screen-reset-password-link-reset-password-token"
+"Test","Reset-password link (/reset-password?token=…) — validates password strength and confirmation","Automated UI test (Playwright).
+Area: Reset-password link (/reset-password?token=…)
+Automation: e2e/auth/email-links.spec.ts:20
+
+Steps:
+1. Given the auth API returns its default success responses
+2. Open `/reset-password?token=abc123`
+3. Enter ""weak"" in the New password field
+4. Enter ""different"" in the Confirm new password field
+5. Click the ""Reset password"" button
+6. Then ""Use 8+ characters with an uppercase letter, a number, and a symbol."" is visible
+7. Then ""Passwords don’t match."" is visible
+8. Then no request is sent to `/auth/password-reset/confirm`","Frontend","Medium","playwright","e2e","frontend","uc1-auth","screen-reset-password-link-reset-password-token"
+"Test","Reset-password link (/reset-password?token=…) — resets the password and returns to login","Automated UI test (Playwright).
+Area: Reset-password link (/reset-password?token=…)
+Automation: e2e/auth/email-links.spec.ts:31
+
+Steps:
+1. Given `POST /auth/password-reset/confirm` returns HTTP 200
+2. Open `/reset-password?token=abc123`
+3. Enter ""<strong password>"" in the New password field
+4. Enter ""<strong password>"" in the Confirm new password field
+5. Click the ""Reset password"" button
+6. Then the ""Welcome to LearnFlow"" screen is shown
+7. Then the message ""Password updated. Please log in."" is shown","Frontend","Medium","playwright","e2e","frontend","uc1-auth","screen-reset-password-link-reset-password-token"
+"Test","Reset-password link (/reset-password?token=…) — expired link (410) bounces to the forgot screen with a warning","Automated UI test (Playwright).
+Area: Reset-password link (/reset-password?token=…)
+Automation: e2e/auth/email-links.spec.ts:41
+
+Steps:
+1. Given `POST /auth/password-reset/confirm` returns HTTP 410
+2. Open `/reset-password?token=expired`
+3. Enter ""<strong password>"" in the New password field
+4. Enter ""<strong password>"" in the Confirm new password field
+5. Click the ""Reset password"" button
+6. Then the ""Reset your password"" screen is shown
+7. Then the message ""This link has expired — request a new one."" is shown","Frontend","Medium","playwright","e2e","frontend","uc1-auth","screen-reset-password-link-reset-password-token"
+"Test","Reset-password link (/reset-password?token=…) — invalid link (400) bounces to the forgot screen with the server message","Automated UI test (Playwright).
+Area: Reset-password link (/reset-password?token=…)
+Automation: e2e/auth/email-links.spec.ts:51
+
+Steps:
+1. Given `POST /auth/password-reset/confirm` returns HTTP 400
+2. Open `/reset-password?token=bad`
+3. Enter ""<strong password>"" in the New password field
+4. Enter ""<strong password>"" in the Confirm new password field
+5. Click the ""Reset password"" button
+6. Then the ""Reset your password"" screen is shown
+7. Then the message ""Malformed token"" is shown","Frontend","Medium","playwright","e2e","frontend","uc1-auth","screen-reset-password-link-reset-password-token"
+"Test","Reset-password link (/reset-password?token=…) — maps a 422 to the password fields","Automated UI test (Playwright).
+Area: Reset-password link (/reset-password?token=…)
+Automation: e2e/auth/email-links.spec.ts:61
+
+Steps:
+1. Given the auth API is stubbed for this case
+2. Open `/reset-password?token=abc123`
+3. Enter ""<strong password>"" in the New password field
+4. Enter ""<strong password>"" in the Confirm new password field
+5. Click the ""Reset password"" button
+6. Then ""Too weak server-side"" is visible
+7. Then ""Mismatch server-side"" is visible","Frontend","Medium","playwright","e2e","frontend","uc1-auth","screen-reset-password-link-reset-password-token"
+"Test","Reset-password link (/reset-password?token=…) — 422 without password fields clears the field errors (defensive fallback)","Automated UI test (Playwright).
+Area: Reset-password link (/reset-password?token=…)
+Automation: e2e/auth/email-links.spec.ts:79
+
+Steps:
+1. Given the auth API is stubbed for this case
+2. Open `/reset-password?token=abc123`
+3. Enter ""<strong password>"" in the New password field
+4. Enter ""<strong password>"" in the Confirm new password field
+5. Click the ""Reset password"" button
+6. Then the ""Set a new password"" screen is shown
+7. Then no such element is present","Frontend","Medium","playwright","e2e","frontend","uc1-auth","screen-reset-password-link-reset-password-token"
+"Test","Reset-password link (/reset-password?token=…) — shows a generic alert on an unexpected error","Automated UI test (Playwright).
+Area: Reset-password link (/reset-password?token=…)
+Automation: e2e/auth/email-links.spec.ts:93
+
+Steps:
+1. Given `POST /auth/password-reset/confirm` returns HTTP 500
+2. Open `/reset-password?token=abc123`
+3. Enter ""<strong password>"" in the New password field
+4. Enter ""<strong password>"" in the Confirm new password field
+5. Click the ""Reset password"" button
+6. Then the message ""kaboom"" is shown","Frontend","Medium","playwright","e2e","frontend","uc1-auth","screen-reset-password-link-reset-password-token"
+"Test","Verify-email link (/verify-email?token=…) — verifies successfully then shows the login success alert","Automated UI test (Playwright).
+Area: Verify-email link (/verify-email?token=…)
+Automation: e2e/auth/email-links.spec.ts:104
+
+Steps:
+1. Given `POST /auth/verify-email` returns HTTP 200
+2. Open `/verify-email?token=goodtoken`
+3. Then the ""Welcome to LearnFlow"" screen is shown
+4. Then the message ""Email verified — you can log in now."" is shown","Frontend","Medium","playwright","e2e","frontend","uc1-auth","screen-verify-email-link-verify-email-token"
+"Test","Verify-email link (/verify-email?token=…) — shows the error message when verification fails","Automated UI test (Playwright).
+Area: Verify-email link (/verify-email?token=…)
+Automation: e2e/auth/email-links.spec.ts:111
+
+Steps:
+1. Given the auth API is stubbed for this case
+2. Open `/verify-email?token=badtoken`
+3. Then the ""Welcome to LearnFlow"" screen is shown
+4. Then the message ""This verification link is invalid or has expired."" is shown","Frontend","Medium","playwright","e2e","frontend","uc1-auth","screen-verify-email-link-verify-email-token"
+"Test","Forgot password — validates the email before sending","Automated UI test (Playwright).
+Area: Forgot password
+Automation: e2e/auth/forgot-and-verify.spec.ts:16
+
+Steps:
+1. Given the auth API returns its default success responses
+2. Enter ""user@example"" in the Email address field
+3. Click the ""Send reset link"" button
+4. Then ""Enter a valid email address."" is visible
+5. Then no request is sent to `/auth/password-reset/request`","Frontend","Medium","playwright","e2e","frontend","uc1-auth","screen-forgot-password"
+"Test","Forgot password — sends the reset link and shows the confirmation (204 no-content)","Automated UI test (Playwright).
+Area: Forgot password
+Automation: e2e/auth/forgot-and-verify.spec.ts:24
+
+Steps:
+1. Given `POST /auth/password-reset/request` returns HTTP 204
+2. Enter ""you@example.com"" in the Email address field
+3. Click the ""Send reset link"" button
+4. Then the ""Check your inbox"" screen is shown
+5. Then ""you@example.com"" is visible
+6. Then ""The link expires in 1 hour."" is visible","Frontend","Medium","playwright","e2e","frontend","uc1-auth","screen-forgot-password"
+"Test","Forgot password — surfaces a server error","Automated UI test (Playwright).
+Area: Forgot password
+Automation: e2e/auth/forgot-and-verify.spec.ts:34
+
+Steps:
+1. Given `POST /auth/password-reset/request` returns HTTP 500
+2. Enter ""you@example.com"" in the Email address field
+3. Click the ""Send reset link"" button
+4. Then the message ""mailer down"" is shown","Frontend","Medium","playwright","e2e","frontend","uc1-auth","screen-forgot-password"
+"Test","Forgot password — returns to login from the confirmation screen","Automated UI test (Playwright).
+Area: Forgot password
+Automation: e2e/auth/forgot-and-verify.spec.ts:41
+
+Steps:
+1. Given the auth API returns its default success responses
+2. Enter ""you@example.com"" in the Email address field
+3. Click the ""Send reset link"" button
+4. Click the ""Back to log in"" button
+5. Then the ""Welcome to LearnFlow"" screen is shown","Frontend","Medium","playwright","e2e","frontend","uc1-auth","screen-forgot-password"
+"Test","Forgot password — returns to login via the back link on the request form","Automated UI test (Playwright).
+Area: Forgot password
+Automation: e2e/auth/forgot-and-verify.spec.ts:49
+
+Steps:
+1. Click the ""Back to log in"" link
+2. Then the ""Welcome to LearnFlow"" screen is shown","Frontend","Medium","playwright","e2e","frontend","uc1-auth","screen-forgot-password"
+"Test","Email verification screen — resends the verification email successfully","Automated UI test (Playwright).
+Area: Email verification screen
+Automation: e2e/auth/forgot-and-verify.spec.ts:70
+
+Steps:
+1. Given the auth API is stubbed for this case
+2. Click the ""Resend verification email"" button
+3. Then the message ""Verification email re-sent."" is shown","Frontend","Medium","playwright","e2e","frontend","uc1-auth","screen-email-verification"
+"Test","Email verification screen — shows an error if the resend fails","Automated UI test (Playwright).
+Area: Email verification screen
+Automation: e2e/auth/forgot-and-verify.spec.ts:80
+
+Steps:
+1. Given the auth API is stubbed for this case
+2. Click the ""Resend verification email"" button
+3. Then the message ""Please wait before requesting again."" is shown","Frontend","Medium","playwright","e2e","frontend","uc1-auth","screen-email-verification"
+"Test","Email verification screen — returns to login from the verify screen","Automated UI test (Playwright).
+Area: Email verification screen
+Automation: e2e/auth/forgot-and-verify.spec.ts:89
+
+Steps:
+1. Given the auth API returns its default success responses
+2. Click the ""Back to log in"" link
+3. Then the ""Welcome to LearnFlow"" screen is shown","Frontend","Medium","playwright","e2e","frontend","uc1-auth","screen-email-verification"
+"Test","Login screen — renders the login form by default","Automated UI test (Playwright).
+Area: Login screen
+Automation: e2e/auth/login.spec.ts:15
+
+Steps:
+1. Then the ""Welcome to LearnFlow"" screen is shown
+2. Then the Email address field is visible
+3. Then the Password field is visible
+4. Then the expected element is visible
+5. Then the checkbox is checked","Frontend","Medium","playwright","e2e","frontend","uc1-auth","screen-login"
+"Test","Login screen — rejects invalid email and empty password client-side (no API call)","Automated UI test (Playwright).
+Area: Login screen
+Automation: e2e/auth/login.spec.ts:23
+
+Steps:
+1. Given the auth API returns its default success responses
+2. Enter ""user@example"" in the Email address field
+3. Click the ""Log in"" button
+4. Then ""Enter a valid email address."" is visible
+5. Then ""Enter your password."" is visible
+6. Then no request is sent to `/auth/login`","Frontend","Medium","playwright","e2e","frontend","uc1-auth","screen-login"
+"Test","Login screen — clears the field error as the user types","Automated UI test (Playwright).
+Area: Login screen
+Automation: e2e/auth/login.spec.ts:34
+
+Steps:
+1. Given the auth API returns its default success responses
+2. Click the ""Log in"" button
+3. Then ""Enter a valid email address."" is visible
+4. Enter ""you@example.com"" in the Email address field
+5. Then ""Enter a valid email address."" is no longer shown","Frontend","Medium","playwright","e2e","frontend","uc1-auth","screen-login"
+"Test","Login screen — logs in successfully and shows the welcome alert","Automated UI test (Playwright).
+Area: Login screen
+Automation: e2e/auth/login.spec.ts:42
+
+Steps:
+1. Given the auth API returns its default success responses
+2. Enter ""you@example.com"" in the Email address field
+3. Enter ""<strong password>"" in the Password field
+4. Click the ""Log in"" button
+5. Then the message ""Welcome back"" is shown
+6. Then the message ""You"" is shown","Frontend","Medium","playwright","e2e","frontend","uc1-auth","screen-login"
+"Test","Login screen — shows a generic message on 401","Automated UI test (Playwright).
+Area: Login screen
+Automation: e2e/auth/login.spec.ts:51
+
+Steps:
+1. Given `POST /auth/login` returns HTTP 401
+2. Enter ""you@example.com"" in the Email address field
+3. Enter ""wrongpass"" in the Password field
+4. Click the ""Log in"" button
+5. Then the message ""Invalid email or password."" is shown","Frontend","Medium","playwright","e2e","frontend","uc1-auth","screen-login"
+"Test","Login screen — routes an unverified (403) account to the verify screen","Automated UI test (Playwright).
+Area: Login screen
+Automation: e2e/auth/login.spec.ts:59
+
+Steps:
+1. Given the auth API is stubbed for this case
+2. Enter ""unverified@example.com"" in the Email address field
+3. Enter ""<strong password>"" in the Password field
+4. Click the ""Log in"" button
+5. Then the ""Check your inbox"" screen is shown
+6. Then ""unverified@example.com"" is visible
+7. Then the message ""Verify your email"" is shown","Frontend","Medium","playwright","e2e","frontend","uc1-auth","screen-login"
+"Test","Login screen — shows the lockout warning on 429","Automated UI test (Playwright).
+Area: Login screen
+Automation: e2e/auth/login.spec.ts:71
+
+Steps:
+1. Given the auth API is stubbed for this case
+2. Enter ""you@example.com"" in the Email address field
+3. Enter ""<strong password>"" in the Password field
+4. Click the ""Log in"" button
+5. Then the message ""Account temporarily locked"" is shown
+6. Then the message ""Too many attempts"" is shown","Frontend","Medium","playwright","e2e","frontend","uc1-auth","screen-login"
+"Test","Login screen — shows the server message on an unexpected 500","Automated UI test (Playwright).
+Area: Login screen
+Automation: e2e/auth/login.spec.ts:82
+
+Steps:
+1. Given `POST /auth/login` returns HTTP 500
+2. Enter ""you@example.com"" in the Email address field
+3. Enter ""<strong password>"" in the Password field
+4. Click the ""Log in"" button
+5. Then the message ""Server on fire"" is shown","Frontend","Medium","playwright","e2e","frontend","uc1-auth","screen-login"
+"Test","Login screen — falls back to a generic message when the error body has no detail","Automated UI test (Playwright).
+Area: Login screen
+Automation: e2e/auth/login.spec.ts:90
+
+Steps:
+1. Given `POST /auth/login` returns HTTP 500
+2. Enter ""you@example.com"" in the Email address field
+3. Enter ""<strong password>"" in the Password field
+4. Click the ""Log in"" button
+5. Then the message ""Something went wrong. Please try again."" is shown","Frontend","Medium","playwright","e2e","frontend","uc1-auth","screen-login"
+"Test","Login screen — surfaces a network failure (server unreachable)","Automated UI test (Playwright).
+Area: Login screen
+Automation: e2e/auth/login.spec.ts:99
+
+Steps:
+1. Given the auth request fails at the network layer
+2. Enter ""you@example.com"" in the Email address field
+3. Enter ""<strong password>"" in the Password field
+4. Click the ""Log in"" button
+5. Then the message ""Could not reach the server"" is shown","Frontend","Medium","playwright","e2e","frontend","uc1-auth","screen-login"
+"Test","Login screen — dismisses the alert with the close button","Automated UI test (Playwright).
+Area: Login screen
+Automation: e2e/auth/login.spec.ts:107
+
+Steps:
+1. Given `POST /auth/login` returns HTTP 401
+2. Enter ""you@example.com"" in the Email address field
+3. Enter ""wrongpass"" in the Password field
+4. Click the ""Log in"" button
+5. Then the alert field is visible
+6. Click the ""Dismiss"" button
+7. Then the element is hidden","Frontend","Medium","playwright","e2e","frontend","uc1-auth","screen-login"
+"Test","Login screen — toggles ""Remember me""","Automated UI test (Playwright).
+Area: Login screen
+Automation: e2e/auth/login.spec.ts:117
+
+Steps:
+1. Given the auth API returns its default success responses
+2. Then the checkbox is checked
+3. Click ""Remember me""
+4. Then the checkbox is unchecked","Frontend","Medium","playwright","e2e","frontend","uc1-auth","screen-login"
+"Test","Login screen — reveals and hides the password","Automated UI test (Playwright).
+Area: Login screen
+Automation: e2e/auth/login.spec.ts:125
+
+Steps:
+1. Given the auth API returns its default success responses
+2. Then its type attribute is ""password""
+3. Click the ""Show password"" button
+4. Then its type attribute is ""text""
+5. Click the ""Hide password"" button
+6. Then its type attribute is ""password""","Frontend","Medium","playwright","e2e","frontend","uc1-auth","screen-login"
+"Test","Register screen — navigates from login and back","Automated UI test (Playwright).
+Area: Register screen
+Automation: e2e/auth/register.spec.ts:17
+
+Steps:
+1. Click the ""Log in"" link
+2. Then the ""Welcome to LearnFlow"" screen is shown","Frontend","Medium","playwright","e2e","frontend","uc1-auth","screen-register"
+"Test","Register screen — rejects a weak password, mismatched confirm, and bad email","Automated UI test (Playwright).
+Area: Register screen
+Automation: e2e/auth/register.spec.ts:22
+
+Steps:
+1. Given the auth API returns its default success responses
+2. Enter ""user@example"" in the Email address field
+3. Enter ""weak"" in the Password field
+4. Enter ""different"" in the Confirm password field
+5. Click the ""Create account"" button
+6. Then ""Enter a valid email address."" is visible
+7. Then ""Use 8+ characters with an uppercase letter, a number, and a symbol."" is visible
+8. Then ""Passwords don’t match."" is visible
+9. Then no request is sent to `/auth/register`","Frontend","Medium","playwright","e2e","frontend","uc1-auth","screen-register"
+"Test","Register screen — shows the strength meter as the password improves","Automated UI test (Playwright).
+Area: Register screen
+Automation: e2e/auth/register.spec.ts:34
+
+Steps:
+1. Given the auth API returns its default success responses
+2. Enter ""a"" in the Password field
+3. Then ""Too weak"" is visible
+4. Enter ""Password"" in the Password field
+5. Then ""Fair"" is visible
+6. Enter ""<strong password>"" in the Password field
+7. Then ""Strong"" is visible","Frontend","Medium","playwright","e2e","frontend","uc1-auth","screen-register"
+"Test","Register screen — auto-verified account (dev) goes straight to login","Automated UI test (Playwright).
+Area: Register screen
+Automation: e2e/auth/register.spec.ts:44
+
+Steps:
+1. Given the auth API is stubbed for this case
+2. Enter ""you@example.com"" in the Email address field
+3. Enter ""<strong password>"" in the Password field
+4. Enter ""<strong password>"" in the Confirm password field
+5. Click the ""Create account"" button
+6. Then the ""Welcome to LearnFlow"" screen is shown
+7. Then the message ""Account created — you can log in now."" is shown","Frontend","Medium","playwright","e2e","frontend","uc1-auth","screen-register"
+"Test","Register screen — unverified account lands on the verify screen","Automated UI test (Playwright).
+Area: Register screen
+Automation: e2e/auth/register.spec.ts:56
+
+Steps:
+1. Given the auth API returns its default success responses
+2. Enter ""newbie@example.com"" in the Email address field
+3. Enter ""<strong password>"" in the Password field
+4. Enter ""<strong password>"" in the Confirm password field
+5. Click the ""Create account"" button
+6. Then the ""Check your inbox"" screen is shown
+7. Then ""newbie@example.com"" is visible","Frontend","Medium","playwright","e2e","frontend","uc1-auth","screen-register"
+"Test","Register screen — maps 409 duplicate email to an inline field error","Automated UI test (Playwright).
+Area: Register screen
+Automation: e2e/auth/register.spec.ts:66
+
+Steps:
+1. Given the auth API is stubbed for this case
+2. Enter ""taken@example.com"" in the Email address field
+3. Enter ""<strong password>"" in the Password field
+4. Enter ""<strong password>"" in the Confirm password field
+5. Click the ""Create account"" button
+6. Then ""An account with this email already exists."" is visible","Frontend","Medium","playwright","e2e","frontend","uc1-auth","screen-register"
+"Test","Register screen — maps 422 validation errors to their fields","Automated UI test (Playwright).
+Area: Register screen
+Automation: e2e/auth/register.spec.ts:77
+
+Steps:
+1. Given the auth API is stubbed for this case
+2. Enter ""you@example.com"" in the Email address field
+3. Enter ""<strong password>"" in the Password field
+4. Enter ""<strong password>"" in the Confirm password field
+5. Click the ""Create account"" button
+6. Then ""invalid email"" is visible
+7. Then ""Password too common"" is visible
+8. Then ""Passwords do not match"" is visible","Frontend","Medium","playwright","e2e","frontend","uc1-auth","screen-register"
+"Test","Register screen — shows a form-level alert for a 422 with no recognised field","Automated UI test (Playwright).
+Area: Register screen
+Automation: e2e/auth/register.spec.ts:97
+
+Steps:
+1. Given the auth API is stubbed for this case
+2. Enter ""you@example.com"" in the Email address field
+3. Enter ""<strong password>"" in the Password field
+4. Enter ""<strong password>"" in the Confirm password field
+5. Click the ""Create account"" button
+6. Then the message ""Captcha failed"" is shown","Frontend","Medium","playwright","e2e","frontend","uc1-auth","screen-register"
+"Test","Register screen — handles a 422 whose detail items carry no loc/msg","Automated UI test (Playwright).
+Area: Register screen
+Automation: e2e/auth/register.spec.ts:108
+
+Steps:
+1. Given `POST /auth/register` returns HTTP 422
+2. Enter ""you@example.com"" in the Email address field
+3. Enter ""<strong password>"" in the Password field
+4. Enter ""<strong password>"" in the Confirm password field
+5. Click the ""Create account"" button
+6. Then the message ""Please check the form and try again."" is shown","Frontend","Medium","playwright","e2e","frontend","uc1-auth","screen-register"
+"Test","Register screen — shows a generic alert on an unexpected error","Automated UI test (Playwright).
+Area: Register screen
+Automation: e2e/auth/register.spec.ts:119
+
+Steps:
+1. Given `POST /auth/register` returns HTTP 500
+2. Enter ""you@example.com"" in the Email address field
+3. Enter ""<strong password>"" in the Password field
+4. Enter ""<strong password>"" in the Confirm password field
+5. Click the ""Create account"" button
+6. Then the message ""boom"" is shown","Frontend","Medium","playwright","e2e","frontend","uc1-auth","screen-register"
+"Test","Silent token refresh — re-schedules after a successful silent refresh","Automated UI test (Playwright).
+Area: Silent token refresh
+Automation: e2e/auth/session-refresh.spec.ts:23
+
+Steps:
+1. Given the auth API is stubbed for this case
+2. Then no such element is present","Frontend","Medium","playwright","e2e","frontend","uc1-auth","screen-silent-token-refresh"
+"Test","Silent token refresh — ends the session and returns to login when refresh fails","Automated UI test (Playwright).
+Area: Silent token refresh
+Automation: e2e/auth/session-refresh.spec.ts:34
+
+Steps:
+1. Given the auth API is stubbed for this case
+2. Then the message ""Your session expired. Please log in again."" is shown
+3. Then the ""Welcome to LearnFlow"" screen is shown","Frontend","Medium","playwright","e2e","frontend","uc1-auth","screen-silent-token-refresh"
+"Test","DS component gallery — renders the full Button matrix","Automated UI test (Playwright).
+Area: DS component gallery
+Automation: e2e/ds/gallery.spec.ts:21
+
+Steps:
+1. Then the expected element is visible
+2. Then the expected element is visible
+3. Then the expected element is visible","Frontend","Medium","playwright","e2e","frontend","uc1-auth","screen-ds-component-gallery"
+"Test","DS component gallery — fires the press/hover transform handlers on an enabled button","Automated UI test (Playwright).
+Area: DS component gallery
+Automation: e2e/ds/gallery.spec.ts:33
+
+Steps:
+1. Press the button (mousedown)
+2. Then the expected element is visible","Frontend","Medium","playwright","e2e","frontend","uc1-auth","screen-ds-component-gallery"
+"Test","DS component gallery — a disabled button ignores a press","Automated UI test (Playwright).
+Area: DS component gallery
+Automation: e2e/ds/gallery.spec.ts:41
+
+Steps:
+1. Press the button (mousedown)","Frontend","Medium","playwright","e2e","frontend","uc1-auth","screen-ds-component-gallery"
+"Test","DS component gallery — renders Input helper/disabled/no-label variants","Automated UI test (Playwright).
+Area: DS component gallery
+Automation: e2e/ds/gallery.spec.ts:49
+
+Steps:
+1. Then ""We"" is visible
+2. Then ""No label here"" is visible","Frontend","Medium","playwright","e2e","frontend","uc1-auth","screen-ds-component-gallery"
+"Test","DS component gallery — renders Checkbox and Alert variants","Automated UI test (Playwright).
+Area: DS component gallery
+Automation: e2e/ds/gallery.spec.ts:55
+
+Steps:
+1. Then ""Disabled box"" is visible
+2. Then ""Rich label node"" is visible
+3. Then ""Title only"" is visible
+4. Then ""fallback tone body"" is visible
+5. Then the expected element is visible
+6. Then the expected element is visible
+7. Then the expected element is visible","Frontend","Medium","playwright","e2e","frontend","uc1-auth","screen-ds-component-gallery"
+"Test","DS component gallery — renders all Logo variants (full + mark, inverse + not)","Automated UI test (Playwright).
+Area: DS component gallery
+Automation: e2e/ds/gallery.spec.ts:67
+
+Steps:","Frontend","Medium","playwright","e2e","frontend","uc1-auth","screen-ds-component-gallery"
+"Test","DS component gallery — drives the unused auth-client methods (me / logout / getAccessToken)","Automated UI test (Playwright).
+Area: DS component gallery
+Automation: e2e/ds/gallery.spec.ts:71
+
+Steps:
+1. Given the auth API returns its default success responses
+2. Click element [call-me]
+3. Then the message ""token:harness-token"" is shown
+4. Then the message ""you@example.com"" is shown
+5. Click element [call-logout]
+6. Then the message ""Logged out."" is shown","Frontend","Medium","playwright","e2e","frontend","uc1-auth","screen-ds-component-gallery"
