@@ -26,3 +26,11 @@ dist-ssr
 *.tsbuildinfo
 vite.config.js
 vite.config.d.ts
+
+# Playwright / coverage
+/test-results
+/playwright-report
+/blob-report
+/playwright/.cache
+/coverage
+/monocart-report

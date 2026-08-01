@@ -8,17 +8,32 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
+    "test:e2e:headed": "playwright test --headed",
+    "test:e2e:report": "playwright show-report",
+    "test:e2e:cloud": "E2E_BASE_URL=\"${E2E_BASE_URL:-https://learnflow-frontend-ic4ebcthmq-uc.a.run.app}\" playwright test",
+    "test:e2e:cloud:headed": "E2E_BASE_URL=\"${E2E_BASE_URL:-https://learnflow-frontend-ic4ebcthmq-uc.a.run.app}\" playwright test --headed",
+    "coverage": "playwright test && echo 'Coverage report: playwright-report/coverage/index.html'"
   },
   "dependencies": {
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.61.1",
+    "@testing-library/react": "^16.3.2",
+    "@testing-library/user-event": "^14.6.1",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "@vitejs/plugin-react": "^4.3.4",
+    "jsdom": "^25.0.1",
+    "monocart-reporter": "^2.12.2",
     "typescript": "^5.7.3",
-    "vite": "^6.0.7"
+    "vite": "^6.0.7",
+    "vitest": "^3.2.6"
   }
 }
