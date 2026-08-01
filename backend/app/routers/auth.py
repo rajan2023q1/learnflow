@@ -119,6 +119,23 @@ def _clear_refresh_cookie(response: Response) -> None:
     )
 
 
+def _unauthorized_clearing_cookie(detail: str) -> HTTPException:
+    """Build a 401 that ALSO carries a refresh-cookie-deletion ``Set-Cookie``
+    header (DEF-BE-01).
+
+    FastAPI discards an injected ``Response`` object's headers when the handler
+    raises, so calling ``_clear_refresh_cookie(response)`` right before a
+    ``raise`` never reaches the client. Attaching the deletion header to the
+    exception itself makes the clear actually happen on the error response."""
+    carrier = Response()
+    _clear_refresh_cookie(carrier)
+    set_cookie = carrier.headers.get("set-cookie")
+    headers = {"set-cookie": set_cookie} if set_cookie else None
+    return HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED, detail=detail, headers=headers
+    )
+
+
 async def _issue_refresh_token(
     db: AsyncSession, user: User, family_id: uuid.UUID | None = None
 ) -> str:
@@ -503,8 +520,7 @@ async def refresh(
     ).scalar_one_or_none()
 
     if record is None:
-        _clear_refresh_cookie(response)
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token")
+        raise _unauthorized_clearing_cookie("Invalid refresh token")
 
     # Reuse of an already-rotated (revoked) token ⇒ likely theft (AC-008-02).
     if record.revoked_at is not None:
@@ -513,17 +529,12 @@ async def refresh(
         user = (await db.execute(select(User).where(User.id == record.user_id))).scalar_one_or_none()
         if user is not None:
             emailer.send_security_alert(user.email)
-        _clear_refresh_cookie(response)
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Session revoked. Please log in again.",
-        )
+        raise _unauthorized_clearing_cookie("Session revoked. Please log in again.")
 
     if record.expires_at < utcnow():
         record.revoked_at = utcnow()
         await db.commit()
-        _clear_refresh_cookie(response)
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Refresh token expired")
+        raise _unauthorized_clearing_cookie("Refresh token expired")
 
     user = (await db.execute(select(User).where(User.id == record.user_id))).scalar_one()
 

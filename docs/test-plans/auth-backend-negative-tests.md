@@ -109,17 +109,15 @@ end (which flags a couple of possible defects and a spec tension) before approvi
 
 ## Defects found during automation
 
-- **DEF-BE-01 (surfaced by NEG-AUTH-BE-061) — refresh 401 error paths do not clear the
-  refresh cookie.** `POST /auth/refresh` calls `_clear_refresh_cookie(response)` and then
-  `raise HTTPException(...)` on the invalid / expired / reuse-detected branches. FastAPI
+- **DEF-BE-01 (surfaced by NEG-AUTH-BE-061) — refresh 401 error paths did not clear the
+  refresh cookie. FIXED.** `POST /auth/refresh` called `_clear_refresh_cookie(response)` and
+  then `raise HTTPException(...)` on the invalid / expired / reuse-detected branches. FastAPI
   discards the injected `Response` object's `Set-Cookie` header when the handler raises, so
-  no cookie-deletion header is emitted (verified: the 401 carries no `Set-Cookie`). The
-  documented "return 401 and clear the cookie" behaviour is therefore a no-op on the wire.
-  Impact is low (the stale cookie is rejected server-side anyway) but it contradicts the
-  endpoint's contract and the session-hygiene intent. The test asserts the intended behaviour
-  and is left **failing** per the negative-testing policy; fix is a product decision (e.g.
-  attach the deletion header to the error response via a custom handler or a returned
-  `JSONResponse`). This same pattern affects the expired and reuse-detected branches too.
+  no cookie-deletion header was emitted and the documented "return 401 and clear the cookie"
+  behaviour was a no-op on the wire. **Resolution:** a helper (`_unauthorized_clearing_cookie`)
+  now builds the 401 with the cookie-deletion `Set-Cookie` header attached to the exception
+  itself, so all three branches emit it. The asserting test (`test_refresh_unknown_cookie_401_clears_cookie`)
+  now passes without being weakened.
 
 ## Open questions / observations for the reviewer
 
