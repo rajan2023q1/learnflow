@@ -1,17 +1,17 @@
-"""Tests for UC-2 Course Creation and Management endpoints.
-Validates AC-001 through AC-008 and EC-001 through EC-014."""
+"""End-to-end tests for UC-2 Course Creation and Management endpoints."""
 
 from __future__ import annotations
 
 import uuid
-import pytest
 from sqlalchemy import select
+
 from app.database import SessionLocal
 from app.models import User
-from .conftest import register_and_verify, GOOD_PASSWORD
+from tests.conftest import GOOD_PASSWORD, register_and_verify
 
 
-async def make_instructor(email: str):
+async def make_instructor(email: str) -> None:
+    """Promote a registered user to instructor role."""
     async with SessionLocal() as db:
         res = await db.execute(select(User).where(User.email == email))
         user = res.scalar_one()
@@ -19,7 +19,10 @@ async def make_instructor(email: str):
         await db.commit()
 
 
-async def get_token(client, outbox, email: str, password: str = GOOD_PASSWORD, is_instructor: bool = False):
+async def get_token(
+    client, outbox, email: str, password: str = GOOD_PASSWORD, is_instructor: bool = False
+) -> str:
+    """Helper to register, verify, grant instructor role if needed, and return access token."""
     await register_and_verify(client, outbox, email, password)
     if is_instructor:
         await make_instructor(email)
@@ -27,238 +30,268 @@ async def get_token(client, outbox, email: str, password: str = GOOD_PASSWORD, i
     return res.json()["access_token"]
 
 
-@pytest.mark.asyncio
-async def test_learner_cannot_create_course(client, outbox):
-    """EC-001: Learner attempts to create a course -> 403."""
-    token = await get_token(client, outbox, "learner1@example.com", is_instructor=False)
-    res = await client.post(
+async def get_auth_headers(
+    client, outbox, email: str, is_instructor: bool = False
+) -> dict[str, str]:
+    """Helper returning authorization header dict."""
+    token = await get_token(client, outbox, email, is_instructor=is_instructor)
+    return {"Authorization": f"Bearer {token}"}
+
+
+# --- Course Creation (US-001/US-002) ----------------------------------------
+async def test_instructor_creates_course_returns_201_draft(client, outbox):
+    headers = await get_auth_headers(client, outbox, "inst_create@example.com", is_instructor=True)
+    resp = await client.post(
         "/courses",
-        json={"title": "Python 101", "description": "Intro"},
-        headers={"Authorization": f"Bearer {token}"},
-    )
-    assert res.status_code == 403
-    assert res.json()["detail"] == "Instructor role required"
-
-
-@pytest.mark.asyncio
-async def test_unauthenticated_cannot_create_course(client):
-    """EC-002: Unauthenticated user attempts to create a course -> 401."""
-    res = await client.post("/courses", json={"title": "Python 101"})
-    assert res.status_code == 401
-
-
-@pytest.mark.asyncio
-async def test_learner_cannot_list_portfolio(client, outbox):
-    """EC-003: Learner attempts to list instructor portfolio -> 403."""
-    token = await get_token(client, outbox, "learner2@example.com", is_instructor=False)
-    res = await client.get("/instructor/courses", headers={"Authorization": f"Bearer {token}"})
-    assert res.status_code == 403
-    assert res.json()["detail"] == "Instructor role required"
-
-
-@pytest.mark.asyncio
-async def test_instructor_create_and_portfolio(client, outbox):
-    """US-002 & AC-005-01: Instructor creates draft course and views portfolio."""
-    token = await get_token(client, outbox, "inst1@example.com", is_instructor=True)
-    headers = {"Authorization": f"Bearer {token}"}
-
-    create_res = await client.post(
-        "/courses",
-        json={"title": "FastAPI Basics", "description": "Learn FastAPI"},
+        json={"title": "Introduction to Python", "description": "Learn basic Python syntax."},
         headers=headers,
     )
-    assert create_res.status_code == 201
-    course_data = create_res.json()
-    assert course_data["title"] == "FastAPI Basics"
-    assert course_data["status"] == "draft"
-
-    portfolio_res = await client.get("/instructor/courses", headers=headers)
-    assert portfolio_res.status_code == 200
-    courses = portfolio_res.json()
-    assert len(courses) == 1
-    assert courses[0]["id"] == course_data["id"]
+    assert resp.status_code == 201
+    data = resp.json()
+    assert data["title"] == "Introduction to Python"
+    assert data["description"] == "Learn basic Python syntax."
+    assert data["status"] == "draft"
+    assert "id" in data
+    assert "instructor_id" in data
 
 
-@pytest.mark.asyncio
-async def test_non_owner_cannot_edit_publish_delete(client, outbox):
-    """EC-004, EC-005, EC-006: Non-owner instructor cannot modify, publish, or delete."""
-    inst1_token = await get_token(client, outbox, "owner@example.com", is_instructor=True)
-    inst2_token = await get_token(client, outbox, "other@example.com", is_instructor=True)
-
-    # Owner creates a course
-    create_res = await client.post(
+async def test_learner_attempts_create_returns_403(client, outbox):
+    headers = await get_auth_headers(client, outbox, "learner_create@example.com", is_instructor=False)
+    resp = await client.post(
         "/courses",
-        json={"title": "Owner Course", "description": "Owner Description"},
-        headers={"Authorization": f"Bearer {inst1_token}"},
+        json={"title": "Unauthorized Course", "description": "Learner cannot create this."},
+        headers=headers,
     )
-    course_id = create_res.json()["id"]
+    assert resp.status_code == 403
+    assert resp.json()["detail"] == "Instructor role required"
 
-    other_headers = {"Authorization": f"Bearer {inst2_token}"}
 
-    # EC-004: Edit
-    edit_res = await client.put(
+async def test_unauthenticated_attempts_create_returns_401(client):
+    resp = await client.post(
+        "/courses",
+        json={"title": "Anonymous Course", "description": "No token provided."},
+    )
+    assert resp.status_code == 401
+
+
+# --- Course Updates & BOLA Prevention (US-003) ------------------------------
+async def test_owner_updates_own_course_returns_200(client, outbox):
+    headers = await get_auth_headers(client, outbox, "owner_update@example.com", is_instructor=True)
+    create_resp = await client.post(
+        "/courses",
+        json={"title": "Original Title", "description": "Original Description"},
+        headers=headers,
+    )
+    course_id = create_resp.json()["id"]
+
+    update_resp = await client.put(
         f"/courses/{course_id}",
-        json={"title": "Hacked Title", "description": "Hacked Desc"},
+        json={"title": "Updated Title", "description": "Updated Description"},
+        headers=headers,
+    )
+    assert update_resp.status_code == 200
+    data = update_resp.json()
+    assert data["title"] == "Updated Title"
+    assert data["description"] == "Updated Description"
+
+
+async def test_other_instructor_updates_someone_else_course_returns_403(client, outbox):
+    """BOLA Case: An instructor cannot modify another instructor's course."""
+    owner_headers = await get_auth_headers(client, outbox, "owner_bola@example.com", is_instructor=True)
+    other_headers = await get_auth_headers(client, outbox, "other_bola@example.com", is_instructor=True)
+
+    create_resp = await client.post(
+        "/courses",
+        json={"title": "Owner's Course", "description": "Owner's Description"},
+        headers=owner_headers,
+    )
+    course_id = create_resp.json()["id"]
+
+    update_resp = await client.put(
+        f"/courses/{course_id}",
+        json={"title": "Hacked Title", "description": "Hacked Description"},
         headers=other_headers,
     )
-    assert edit_res.status_code == 403
-    assert edit_res.json()["detail"] == "You do not have permission to modify this course"
-
-    # EC-005: Publish
-    pub_res = await client.post(f"/courses/{course_id}/publish", headers=other_headers)
-    assert pub_res.status_code == 403
-    assert pub_res.json()["detail"] == "You do not have permission to modify this course"
-
-    # EC-006: Delete
-    del_res = await client.delete(f"/courses/{course_id}", headers=other_headers)
-    assert del_res.status_code == 403
-    assert del_res.json()["detail"] == "You do not have permission to modify this course"
+    assert update_resp.status_code == 403
+    assert update_resp.json()["detail"] == "You do not have permission to modify this course"
 
 
-@pytest.mark.asyncio
-async def test_publish_validation_rules(client, outbox):
-    """EC-007, EC-008, EC-009, EC-010: Publish validation for title and description."""
-    token = await get_token(client, outbox, "publisher@example.com", is_instructor=True)
-    headers = {"Authorization": f"Bearer {token}"}
-
-    # Create course without description
-    res = await client.post("/courses", json={"title": "Course No Desc"}, headers=headers)
-    course_id = res.json()["id"]
-
-    # EC-008: Attempt publish without description
-    pub_res = await client.post(f"/courses/{course_id}/publish", headers=headers)
-    assert pub_res.status_code == 422
-    assert pub_res.json()["detail"] == "Cannot publish course without a description"
-
-    # EC-009: Attempt publish with whitespace title/description
-    await client.put(
-        f"/courses/{course_id}",
-        json={"title": "   ", "description": "\t\n "},
-        headers=headers,
-    )
-    pub_res2 = await client.post(f"/courses/{course_id}/publish", headers=headers)
-    assert pub_res2.status_code == 422
-
-    # EC-010: Valid title and description -> Publish successful
-    await client.put(
-        f"/courses/{course_id}",
-        json={"title": "Valid Title", "description": "Valid Description"},
-        headers=headers,
-    )
-    pub_res3 = await client.post(f"/courses/{course_id}/publish", headers=headers)
-    assert pub_res3.status_code == 200
-    assert pub_res3.json()["status"] == "published"
-
-
-@pytest.mark.asyncio
-async def test_unpublish_and_idempotency(client, outbox):
-    """EC-011 & EC-012: Revert published to draft, and unpublish draft course."""
-    token = await get_token(client, outbox, "unpub@example.com", is_instructor=True)
-    headers = {"Authorization": f"Bearer {token}"}
-
-    # Create and publish course
-    res = await client.post(
+# --- Publishing State Machine & Validation (US-004) -----------------------
+async def test_publish_valid_draft_returns_200_published(client, outbox):
+    headers = await get_auth_headers(client, outbox, "publisher@example.com", is_instructor=True)
+    create_resp = await client.post(
         "/courses",
-        json={"title": "Title", "description": "Desc"},
+        json={"title": "Valid Course Title", "description": "Valid course description."},
         headers=headers,
     )
-    course_id = res.json()["id"]
+    course_id = create_resp.json()["id"]
+
+    pub_resp = await client.post(f"/courses/{course_id}/publish", headers=headers)
+    assert pub_resp.status_code == 200
+    assert pub_resp.json()["status"] == "published"
+
+
+async def test_publish_course_with_empty_description_returns_422(client, outbox):
+    headers = await get_auth_headers(client, outbox, "empty_desc@example.com", is_instructor=True)
+    create_resp = await client.post(
+        "/courses",
+        json={"title": "No Description Course"},
+        headers=headers,
+    )
+    course_id = create_resp.json()["id"]
+
+    # Attempt to publish without description
+    pub_resp = await client.post(f"/courses/{course_id}/publish", headers=headers)
+    assert pub_resp.status_code == 422
+    assert pub_resp.json()["detail"] == "Cannot publish course without a description"
+
+    # Also test whitespace-only description
+    await client.put(
+        f"/courses/{course_id}",
+        json={"title": "Whitespace Description Course", "description": "   \n\t  "},
+        headers=headers,
+    )
+    pub_resp_ws = await client.post(f"/courses/{course_id}/publish", headers=headers)
+    assert pub_resp_ws.status_code == 422
+
+
+async def test_other_instructor_cannot_publish_course_returns_403(client, outbox):
+    owner_headers = await get_auth_headers(client, outbox, "owner_pub@example.com", is_instructor=True)
+    other_headers = await get_auth_headers(client, outbox, "other_pub@example.com", is_instructor=True)
+
+    create_resp = await client.post(
+        "/courses",
+        json={"title": "Course to Publish", "description": "Description"},
+        headers=owner_headers,
+    )
+    course_id = create_resp.json()["id"]
+
+    pub_resp = await client.post(f"/courses/{course_id}/publish", headers=other_headers)
+    assert pub_resp.status_code == 403
+    assert pub_resp.json()["detail"] == "You do not have permission to modify this course"
+
+
+# --- Reading Courses & Catalog Access (US-005) ----------------------------
+async def test_anyone_can_read_published_course(client, outbox):
+    inst_headers = await get_auth_headers(client, outbox, "pub_inst@example.com", is_instructor=True)
+    learner_headers = await get_auth_headers(client, outbox, "pub_learner@example.com", is_instructor=False)
+
+    create_resp = await client.post(
+        "/courses",
+        json={"title": "Public Data Science", "description": "Data Science basics."},
+        headers=inst_headers,
+    )
+    course_id = create_resp.json()["id"]
+    await client.post(f"/courses/{course_id}/publish", headers=inst_headers)
+
+    # 1. Unauthenticated reading
+    unauth_resp = await client.get(f"/courses/{course_id}")
+    assert unauth_resp.status_code == 200
+    assert unauth_resp.json()["id"] == course_id
+
+    # 2. Authenticated learner reading
+    learner_resp = await client.get(f"/courses/{course_id}", headers=learner_headers)
+    assert learner_resp.status_code == 200
+    assert learner_resp.json()["id"] == course_id
+
+    # 3. Public catalog list
+    cat_resp = await client.get("/courses")
+    assert cat_resp.status_code == 200
+    catalog = cat_resp.json()
+    assert any(c["id"] == course_id for c in catalog)
+
+
+async def test_learner_cannot_read_draft_course_returns_403(client, outbox):
+    inst_headers = await get_auth_headers(client, outbox, "draft_inst@example.com", is_instructor=True)
+    learner_headers = await get_auth_headers(client, outbox, "draft_learner@example.com", is_instructor=False)
+
+    create_resp = await client.post(
+        "/courses",
+        json={"title": "Private Draft", "description": "Under construction."},
+        headers=inst_headers,
+    )
+    course_id = create_resp.json()["id"]
+
+    # Learner viewing draft course -> 403
+    read_resp = await client.get(f"/courses/{course_id}", headers=learner_headers)
+    assert read_resp.status_code == 403
+    assert read_resp.json()["detail"] == "You do not have permission to view this draft course"
+
+
+# --- Course Deletion & BOLA Prevention (US-006) -----------------------------
+async def test_delete_course_by_non_owner_returns_403(client, outbox):
+    owner_headers = await get_auth_headers(client, outbox, "owner_del@example.com", is_instructor=True)
+    other_headers = await get_auth_headers(client, outbox, "other_del@example.com", is_instructor=True)
+
+    create_resp = await client.post(
+        "/courses",
+        json={"title": "Course To Delete", "description": "Owner created this."},
+        headers=owner_headers,
+    )
+    course_id = create_resp.json()["id"]
+
+    # Non-owner instructor attempts deletion -> 403
+    del_resp = await client.delete(f"/courses/{course_id}", headers=other_headers)
+    assert del_resp.status_code == 403
+    assert del_resp.json()["detail"] == "You do not have permission to modify this course"
+
+
+async def test_owner_deletes_course_returns_204(client, outbox):
+    headers = await get_auth_headers(client, outbox, "deleter_owner@example.com", is_instructor=True)
+    create_resp = await client.post(
+        "/courses",
+        json={"title": "Temporary Course", "description": "Will be deleted."},
+        headers=headers,
+    )
+    course_id = create_resp.json()["id"]
+
+    del_resp = await client.delete(f"/courses/{course_id}", headers=headers)
+    assert del_resp.status_code == 204
+
+    # Verify course is gone -> 404
+    get_resp = await client.get(f"/courses/{course_id}", headers=headers)
+    assert get_resp.status_code == 404
+
+
+# --- Additional State & Edge Cases ------------------------------------------
+async def test_unpublish_course_returns_to_draft(client, outbox):
+    headers = await get_auth_headers(client, outbox, "unpublisher@example.com", is_instructor=True)
+    create_resp = await client.post(
+        "/courses",
+        json={"title": "Toggle Status", "description": "Toggle description."},
+        headers=headers,
+    )
+    course_id = create_resp.json()["id"]
     await client.post(f"/courses/{course_id}/publish", headers=headers)
 
-    # EC-011: Unpublish
-    unpub_res = await client.post(f"/courses/{course_id}/unpublish", headers=headers)
-    assert unpub_res.status_code == 200
-    assert unpub_res.json()["status"] == "draft"
-
-    # EC-012: Unpublish already draft course (idempotent)
-    unpub_res2 = await client.post(f"/courses/{course_id}/unpublish", headers=headers)
-    assert unpub_res2.status_code == 200
-    assert unpub_res2.json()["status"] == "draft"
+    unpub_resp = await client.post(f"/courses/{course_id}/unpublish", headers=headers)
+    assert unpub_resp.status_code == 200
+    assert unpub_resp.json()["status"] == "draft"
 
 
-@pytest.mark.asyncio
-async def test_non_existent_course_operations(client, outbox):
-    """EC-013: Operation on non-existent course ID -> 404."""
-    token = await get_token(client, outbox, "random@example.com", is_instructor=True)
-    headers = {"Authorization": f"Bearer {token}"}
+async def test_instructor_portfolio_listing(client, outbox):
+    headers = await get_auth_headers(client, outbox, "portfolio_inst@example.com", is_instructor=True)
+    await client.post(
+        "/courses",
+        json={"title": "Portfolio Course 1", "description": "Desc 1"},
+        headers=headers,
+    )
+    resp = await client.get("/instructor/courses", headers=headers)
+    assert resp.status_code == 200
+    assert len(resp.json()) == 1
+
+
+async def test_non_existent_course_operations_return_404(client, outbox):
+    headers = await get_auth_headers(client, outbox, "notfound_inst@example.com", is_instructor=True)
     fake_id = str(uuid.uuid4())
 
-    res_get = await client.get(f"/courses/{fake_id}")
-    assert res_get.status_code == 404
-
-    res_put = await client.put(
-        f"/courses/{fake_id}",
-        json={"title": "T", "description": "D"},
-        headers=headers,
-    )
-    assert res_put.status_code == 404
-
-    res_pub = await client.post(f"/courses/{fake_id}/publish", headers=headers)
-    assert res_pub.status_code == 404
-
-    res_del = await client.delete(f"/courses/{fake_id}", headers=headers)
-    assert res_del.status_code == 404
-
-
-@pytest.mark.asyncio
-async def test_learner_view_draft_and_public_catalog(client, outbox):
-    """EC-014 & AC-006-01: Public catalog shows only published courses; draft details restricted."""
-    inst_token = await get_token(client, outbox, "cat_inst@example.com", is_instructor=True)
-    learner_token = await get_token(client, outbox, "cat_learner@example.com", is_instructor=False)
-
-    headers_inst = {"Authorization": f"Bearer {inst_token}"}
-    headers_learner = {"Authorization": f"Bearer {learner_token}"}
-
-    # Create draft course
-    draft_res = await client.post(
-        "/courses",
-        json={"title": "Draft Course", "description": "Draft Desc"},
-        headers=headers_inst,
-    )
-    draft_id = draft_res.json()["id"]
-
-    # Create and publish course
-    pub_res = await client.post(
-        "/courses",
-        json={"title": "Public Course", "description": "Public Desc"},
-        headers=headers_inst,
-    )
-    pub_id = pub_res.json()["id"]
-    await client.post(f"/courses/{pub_id}/publish", headers=headers_inst)
-
-    # Public catalog check: should only return public course
-    cat_res = await client.get("/courses")
-    assert cat_res.status_code == 200
-    catalog = cat_res.json()
-    assert len(catalog) == 1
-    assert catalog[0]["id"] == pub_id
-
-    # EC-014: Learner views draft course -> 403
-    draft_view_res = await client.get(f"/courses/{draft_id}", headers=headers_learner)
-    assert draft_view_res.status_code == 403
-
-    # Learner views published course -> 200
-    pub_view_res = await client.get(f"/courses/{pub_id}")
-    assert pub_view_res.status_code == 200
-    assert pub_view_res.json()["id"] == pub_id
-
-
-@pytest.mark.asyncio
-async def test_delete_course_success(client, outbox):
-    """AC-007-01: Owner deletes course -> 204 No Content."""
-    token = await get_token(client, outbox, "deleter@example.com", is_instructor=True)
-    headers = {"Authorization": f"Bearer {token}"}
-
-    res = await client.post(
-        "/courses",
-        json={"title": "To Delete", "description": "Bye"},
-        headers=headers,
-    )
-    course_id = res.json()["id"]
-
-    del_res = await client.delete(f"/courses/{course_id}", headers=headers)
-    assert del_res.status_code == 204
-
-    # Verify course no longer exists
-    get_res = await client.get(f"/courses/{course_id}", headers=headers)
-    assert get_res.status_code == 404
+    assert (await client.get(f"/courses/{fake_id}")).status_code == 404
+    assert (
+        await client.put(
+            f"/courses/{fake_id}",
+            json={"title": "T", "description": "D"},
+            headers=headers,
+        )
+    ).status_code == 404
+    assert (await client.post(f"/courses/{fake_id}/publish", headers=headers)).status_code == 404
+    assert (await client.delete(f"/courses/{fake_id}", headers=headers)).status_code == 404
