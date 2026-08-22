@@ -63,7 +63,12 @@ class Review(BaseModel):
 # Verify commands — what each phase must prove after it runs
 # ---------------------------------------------------------------------------
 
-PYTEST = "cd backend && .venv/bin/python -m pytest -q"
+# Run from the REPO ROOT, exactly as AGENTS.md tells the agents to. The 22 Aug
+# 2026 timing run failed four verifies while every agent reported green: the
+# agents obeyed AGENTS.md and ran from the root, this verify ran `cd backend`,
+# and the two disagreed — 130 passed vs 40 failed, same code. When the harness
+# and the house rule disagree, the harness is wrong.
+PYTEST = "backend/.venv/bin/python -m pytest -q"
 
 # Green is not the same as complete. On 22 Aug 2026 four tests written by the
 # testing phase disappeared during a later phase and the suite still passed — at
@@ -74,7 +79,7 @@ TEST_FLOOR = 128
 
 PYTEST_WITH_FLOOR = (
     f"{PYTEST} && "
-    "n=$(.venv/bin/python -m pytest --collect-only -q "
+    "n=$(backend/.venv/bin/python -m pytest --collect-only -q "
     "| grep -oE '^[0-9]+ tests? collected' | grep -oE '^[0-9]+') && "
     f'echo "collected $n (floor {TEST_FLOOR})" && [ "$n" -ge {TEST_FLOOR} ]'
 )
@@ -222,7 +227,8 @@ Backend:
    contains a real `op.create_table("courses", ...)`. An empty migration means it
    silently failed — regenerate it. Then `.venv/bin/python -m alembic upgrade head`.
 
-Finally run `backend/.venv/bin/python -m pytest -q` from backend/ and confirm the
+Finally run `backend/.venv/bin/python -m pytest -q` FROM THE REPO ROOT (not from
+backend/ — the key paths resolve relative to the root) and confirm the
 existing UC-1 suite is still green. Do not modify UC-1 tests to make them pass.""",
         artifacts=["backend/app/routers/courses.py"],
         verify=PYTEST,
@@ -281,7 +287,7 @@ Cover at minimum:
 - anyone can read a published course
 - delete by non-owner -> 403
 
-Then RUN the suite from backend/:
+Then RUN the suite from the REPO ROOT:
   `backend/.venv/bin/python -m pytest -q`
 Iterate until it is green. If a test fails because the implementation is wrong
 (not the test), fix the implementation. Report the final pass/fail count.""",
