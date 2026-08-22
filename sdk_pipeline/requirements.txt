@@ -1,0 +1,3 @@
+# Pinned deliberately. google-antigravity is 0.1.x and shipped 5 Aug 2026 —
+# the API is expected to move. Re-verify before each delivery; do not float.
+google-antigravity==0.1.10
