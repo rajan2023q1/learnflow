@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .config import settings
 from .database import create_all
-from .routers import auth
+from .routers import auth, courses
 
 logging.basicConfig(level=logging.INFO)
 
@@ -28,7 +28,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title=settings.app_name,
     version="0.1.0",
-    description="LearnFlow Authentication & Identity Management API (UC-1).",
+    description="LearnFlow API",
     lifespan=lifespan,
 )
 
@@ -36,11 +36,12 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
     allow_credentials=True,  # required for the HttpOnly refresh cookie
-    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
 )
 
 app.include_router(auth.router)
+app.include_router(courses.router)
 
 
 @app.get("/health", tags=["meta"])

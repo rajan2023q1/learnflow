@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, EmailStr, field_validator, model_validator
 
@@ -102,3 +103,25 @@ class UserResponse(BaseModel):
     email_verified: bool
     roles: list[str]
     created_at: datetime
+
+
+class CreateCourseRequest(BaseModel):
+    title: str
+    description: Optional[str] = None
+
+
+class UpdateCourseRequest(BaseModel):
+    title: str
+    description: Optional[str] = None
+
+
+class CourseResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    title: str
+    description: Optional[str] = None
+    status: str
+    instructor_id: uuid.UUID
+    created_at: datetime
+    updated_at: datetime
