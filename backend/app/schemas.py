@@ -106,16 +106,22 @@ class UserResponse(BaseModel):
 
 
 class CreateCourseRequest(BaseModel):
+    """Payload for creating a new course in draft status."""
+
     title: str
     description: Optional[str] = None
 
 
 class UpdateCourseRequest(BaseModel):
+    """Payload for updating an existing course's title and description."""
+
     title: str
     description: Optional[str] = None
 
 
 class CourseResponse(BaseModel):
+    """Response model representing full course metadata and state."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
