@@ -102,3 +102,47 @@ class UserResponse(BaseModel):
     email_verified: bool
     roles: list[str]
     created_at: datetime
+
+
+class CourseCreate(BaseModel):
+    """Payload for creating a new course (US-001). Requires a non-empty title."""
+
+    title: str
+    description: str | None = None
+
+    @field_validator("title")
+    @classmethod
+    def _validate_title(cls, v: str) -> str:
+        if v is None or not v.strip():
+            raise ValueError("Title cannot be empty")
+        return v.strip()
+
+
+class CourseUpdate(BaseModel):
+    """Payload for updating course details (US-002). Title, if provided, must be non-empty."""
+
+    title: str | None = None
+    description: str | None = None
+
+    @field_validator("title")
+    @classmethod
+    def _validate_title(cls, v: str | None) -> str | None:
+        if v is not None:
+            v = v.strip()
+            if not v:
+                raise ValueError("Title cannot be empty")
+        return v
+
+
+class CourseResponse(BaseModel):
+    """Public representation of a course (UC-2). Includes metadata, status, and instructor ID."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    title: str
+    description: str | None = None
+    status: str
+    instructor_id: uuid.UUID
+    created_at: datetime
+    updated_at: datetime

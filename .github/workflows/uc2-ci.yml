@@ -1,0 +1,57 @@
+# The second job (sdk-review) is possible with the SDK but NOT with the Antigravity CLI:
+# the CLI has no bring-your-own-key (there is no ANTIGRAVITY_API_KEY) and needs credentials
+# cached by a prior interactive login, which a fresh CI runner does not have. The SDK
+# authenticates from GEMINI_API_KEY, so it runs unattended.
+
+name: UC-2 CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - 'demo/**'
+
+jobs:
+  backend-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements.txt
+
+      - name: Run pytest
+        working-directory: backend
+        run: python -m pytest -q
+
+  sdk-review:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install SDK dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r sdk_pipeline/requirements.txt
+
+      - name: Run SDK review pipeline
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          LEARNFLOW_REPO: ${{ github.workspace }}
+        run: python sdk_pipeline/pipeline.py --only review --yes

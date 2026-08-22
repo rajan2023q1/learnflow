@@ -56,3 +56,38 @@ async def get_current_user(
         raise _CREDENTIALS_ERROR
 
     return UserContext(id=user.id, email=user.email, roles=list(user.roles))
+
+
+async def require_instructor(
+    current_user: UserContext = Depends(get_current_user),
+) -> UserContext:
+    if "instructor" not in current_user.roles:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Instructor role required",
+        )
+    return current_user
+
+
+async def get_optional_current_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
+    db: AsyncSession = Depends(get_db),
+) -> UserContext | None:
+    if credentials is None or not credentials.credentials:
+        return None
+
+    try:
+        claims = decode_access_token(credentials.credentials)
+    except jwt.PyJWTError:
+        return None
+
+    try:
+        user_id = uuid.UUID(claims["sub"])
+    except (KeyError, ValueError):
+        return None
+
+    user = (await db.execute(select(User).where(User.id == user_id))).scalar_one_or_none()
+    if user is None:
+        return None
+
+    return UserContext(id=user.id, email=user.email, roles=list(user.roles))
