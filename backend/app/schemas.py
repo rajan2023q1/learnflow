@@ -5,8 +5,9 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from typing import Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, EmailStr, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 from .security import PASSWORD_RULE_MESSAGE, password_is_compliant
 
@@ -102,3 +103,26 @@ class UserResponse(BaseModel):
     email_verified: bool
     roles: list[str]
     created_at: datetime
+
+
+class CreateCoursePayload(BaseModel):
+    title: str = Field(..., min_length=1, max_length=255, description="Title of the course")
+    description: str = Field(..., min_length=1, description="Detailed description of the course")
+
+
+class UpdateCoursePayload(BaseModel):
+    title: Optional[str] = Field(None, min_length=1, max_length=255)
+    description: Optional[str] = Field(None, min_length=1)
+
+
+class CourseResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    title: str
+    description: str
+    status: Literal["draft", "published"]
+    instructor_id: uuid.UUID
+    created_at: datetime
+    updated_at: datetime
+
