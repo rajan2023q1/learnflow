@@ -1,2 +1,12 @@
 # IDE
 .idea/
+
+# --- RTC BMS: what is never source in a training clone ---
+__pycache__/
+.venv/
+node_modules/
+~$*
+.DS_Store
+Thumbs.db
+011_exams/exports/
+# --- end RTC BMS ---
